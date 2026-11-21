@@ -21,6 +21,13 @@ class Product(models.Model):
     reseller_price = models.PositiveIntegerField(default=0)
     reseller_moq = models.PositiveIntegerField(default=1)
 
+    weight_grams = models.PositiveIntegerField(
+    "Poids d'expédition unitaire (grammes)",
+    null=True,
+    blank=True,
+    help_text="Poids estimé de l'article emballé, en grammes.",
+    )
+
     # EKAKO_COULEURS_V1 : un SKU par couleur, stock par taille conservé
     style_group = models.CharField(max_length=70, blank=True, db_index=True)
     color_name = models.CharField(max_length=50, blank=True)
