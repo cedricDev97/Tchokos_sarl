@@ -66,3 +66,112 @@ class DeliveryTaskAdmin(admin.ModelAdmin):
     list_filter = ("status",)
     search_fields = ("order__order_no", "courier_name", "courier_phone")
     readonly_fields = ("order", "created_at", "updated_at", "delivered_at")
+
+
+from .models import CourierTariffVersion
+
+
+@admin.register(CourierTariffVersion)
+class CourierTariffVersionAdmin(admin.ModelAdmin):
+    """Consultation uniquement pendant la sécurisation P7."""
+
+    list_display = (
+        "courier_name",
+        "version",
+        "status",
+        "tier_3km_fcfa",
+        "tier_6km_fcfa",
+        "tier_10km_fcfa",
+        "tier_15km_fcfa",
+        "collection_included",
+        "valid_from",
+        "approved_by",
+    )
+
+    list_filter = ("status", "collection_included")
+    search_fields = ("courier_name",)
+    ordering = ("courier_name", "-version")
+
+    readonly_fields = (
+        "courier_name",
+        "version",
+        "status",
+        "tier_3km_fcfa",
+        "tier_6km_fcfa",
+        "tier_10km_fcfa",
+        "tier_15km_fcfa",
+        "extra_kg_fcfa",
+        "collection_included",
+        "valid_from",
+        "approved_by",
+        "approved_at",
+        "created_at",
+    )
+
+    def has_module_permission(self, request):
+        return bool(
+            request.user.is_authenticated
+            and request.user.is_active
+            and request.user.is_superuser
+        )
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+from .models import CourierTariffAuditEvent
+
+
+@admin.register(CourierTariffAuditEvent)
+class CourierTariffAuditEventAdmin(admin.ModelAdmin):
+    """Historique des décisions tarifaires : consultation uniquement."""
+
+    list_display = (
+        "tariff",
+        "action",
+        "actor",
+        "created_at",
+    )
+    list_filter = ("action", "created_at")
+    search_fields = (
+        "tariff__courier_name",
+        "actor__username",
+    )
+    readonly_fields = (
+        "tariff",
+        "actor",
+        "action",
+        "snapshot",
+        "created_at",
+    )
+    ordering = ("-created_at", "-pk")
+    list_select_related = ("tariff", "actor")
+
+    def has_module_permission(self, request):
+        user = request.user
+        return bool(
+            user.is_authenticated
+            and user.is_active
+            and user.is_superuser
+        )
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

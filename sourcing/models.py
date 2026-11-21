@@ -158,3 +158,201 @@ class DeliveryTask(models.Model):
 
     def __str__(self):
         return f"{self.order.order_no} · {self.get_status_display()}"
+
+
+class CourierTariffVersion(models.Model):
+    """Version historisée d'une grille négociée avec un livreur.
+
+    Une grille créée est un brouillon.
+    L'approbation sera implémentée dans une étape distincte.
+    """
+
+    STATUS_CHOICES = [
+        ("draft", "Brouillon"),
+        ("approved", "Approuvée"),
+        ("archived", "Archivée"),
+    ]
+
+    courier_name = models.CharField(max_length=120)
+    version = models.PositiveIntegerField(default=1)
+    status = models.CharField(
+        max_length=12,
+        choices=STATUS_CHOICES,
+        default="draft",
+        db_index=True,
+    )
+
+    tier_3km_fcfa = models.PositiveIntegerField(default=1000)
+    tier_6km_fcfa = models.PositiveIntegerField(default=1500)
+    tier_10km_fcfa = models.PositiveIntegerField(default=2000)
+    tier_15km_fcfa = models.PositiveIntegerField(default=2500)
+
+    extra_kg_fcfa = models.PositiveIntegerField(default=300)
+    collection_included = models.BooleanField(default=False)
+
+    valid_from = models.DateField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="approved_courier_tariffs",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["courier_name", "-version"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    status__in=["draft", "approved", "archived"]
+                ),
+                name="ekako_tariff_valid_status",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="draft")
+                    | (
+                        models.Q(approved_by__isnull=False)
+                        & models.Q(approved_at__isnull=False)
+                        & models.Q(valid_from__isnull=False)
+                    )
+                ),
+                name="ekako_tariff_approval_metadata",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(version__gte=1)
+                    & models.Q(tier_3km_fcfa__gte=1)
+                    & models.Q(
+                        tier_6km_fcfa__gte=models.F(
+                            "tier_3km_fcfa"
+                        )
+                    )
+                    & models.Q(
+                        tier_10km_fcfa__gte=models.F(
+                            "tier_6km_fcfa"
+                        )
+                    )
+                    & models.Q(
+                        tier_15km_fcfa__gte=models.F(
+                            "tier_10km_fcfa"
+                        )
+                    )
+                ),
+                name="ekako_tariff_valid_amounts",
+            ),
+            models.UniqueConstraint(
+                fields=["courier_name", "version"],
+                name="unique_courier_tariff_version",
+            ),
+            models.UniqueConstraint(
+                fields=["courier_name"],
+                condition=models.Q(status="approved"),
+                name="unique_approved_courier_tariff",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        prices = [
+            self.tier_3km_fcfa,
+            self.tier_6km_fcfa,
+            self.tier_10km_fcfa,
+            self.tier_15km_fcfa,
+        ]
+        if all(p is not None for p in prices):
+            if prices[0] < 1 or prices != sorted(prices):
+                raise ValidationError({
+                    "tier_3km_fcfa":
+                        "Tarifs positifs et croissants obligatoires."
+                })
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            previous = type(self).objects.filter(
+                pk=self.pk
+            ).first()
+
+            if previous is not None and previous.status in {
+                "approved", "archived"
+            }:
+                protected_fields = (
+                    "courier_name",
+                    "version",
+                    "tier_3km_fcfa",
+                    "tier_6km_fcfa",
+                    "tier_10km_fcfa",
+                    "tier_15km_fcfa",
+                    "extra_kg_fcfa",
+                    "collection_included",
+                    "valid_from",
+                    "approved_at",
+                    "approved_by_id",
+                )
+
+                changed = any(
+                    getattr(self, field) != getattr(
+                        previous, field
+                    )
+                    for field in protected_fields
+                )
+
+                if changed:
+                    raise ValidationError(
+                        "Grille approuvée ou archivée : "
+                        "modification interdite."
+                    )
+
+                if previous.status == "archived":
+                    raise ValidationError(
+                        "Une grille archivée est verrouillée."
+                    )
+
+                if self.status != "archived":
+                    raise ValidationError(
+                        "Une grille approuvée ne peut "
+                        "être modifiée que pour son archivage."
+                    )
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return (
+            f"{self.courier_name} - V{self.version}"
+            f" - {self.get_status_display()}"
+        )
+
+
+class CourierTariffAuditEvent(models.Model):
+    """Historique des opérations réalisées via le service tarifaire."""
+
+    ACTION_CHOICES = [
+        ("created", "Brouillon créé"),
+        ("approved", "Grille approuvée"),
+        ("archived", "Grille archivée"),
+    ]
+
+    tariff = models.ForeignKey(
+        CourierTariffVersion,
+        on_delete=models.PROTECT,
+        related_name="audit_events",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+    )
+    action = models.CharField(
+        max_length=12,
+        choices=ACTION_CHOICES,
+    )
+    snapshot = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self):
+        return f"{self.tariff} - {self.action}"
