@@ -89,11 +89,13 @@ class OrderEconomicsP8Tests(SimpleTestCase):
 
         result = self.evaluate()
 
+        self.assertTrue(result["data_ready"])
         self.assertEqual(result["supplier_count"], 3)
         self.assertFalse(result["free_delivery_eligible"])
+        self.assertIsNone(result["delivery_cost_fcfa"])
         self.assertEqual(
             result["decision"],
-            "awaiting_verified_logistics",
+            "multi_pickup_quote_required",
         )
 
     def test_diagnostics_commandes_differentes(self):

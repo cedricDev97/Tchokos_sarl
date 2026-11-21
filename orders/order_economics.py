@@ -41,7 +41,12 @@ def inspect_order_economics(order):
         "contribution_margin_fcfa": None,
         "free_delivery_eligible": False,
         "decision": (
-            "awaiting_verified_logistics"
-            if data_ready else "missing_data"
+            "missing_data"
+            if not data_ready
+            else (
+                "multi_pickup_quote_required"
+                if logistics["supplier_count"] > 1
+                else "awaiting_verified_logistics"
+            )
         ),
     }
