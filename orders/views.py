@@ -242,6 +242,36 @@ def checkout_api(request):
                             f"MOQ non atteint pour {product.sku} : minimum {minimum}, demandé {sku_totals[product.sku]}."
                         )
 
+
+            if getattr(settings, "EKAKO_STRICT_SUPPLIER_CHECKOUT", False):
+                from orders.commercial_eligibility import (
+                    check_commercial_eligibility,
+                )
+                from sourcing.models import SupplierOffer
+
+                product_ids = [
+                    product.pk
+                    for _, product, _, _, _ in order_lines
+                ]
+                strict_offers = {
+                    offer.product_id: offer
+                    for offer in SupplierOffer.objects
+                    .select_related("supplier")
+                    .filter(product_id__in=product_ids)
+                }
+
+                for _, product, _, _, _ in order_lines:
+                    result = check_commercial_eligibility(
+                        product=product,
+                        offer=strict_offers.get(product.pk),
+                    )
+                    if not result["eligible"]:
+                        raise CheckoutRejected(
+                            "Article non commandable pour le moment : "
+                            f"{product.sku}. Disponibilité fournisseur "
+                            "à vérifier."
+                        )
+
             # Mise à jour conditionnelle exécutée par la BD : pas de stock négatif.
             # L'ordre croissant des PK limite les deadlocks en cas de paniers
             # contenant plusieurs variantes demandées en ordre inverse.

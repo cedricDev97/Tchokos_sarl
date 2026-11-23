@@ -337,3 +337,11 @@ LOGGING = {
         },
     },
 }
+
+# V1 commerciale : verification fournisseur avant reservation.
+# Desactive par defaut pendant la recette.
+EKAKO_STRICT_SUPPLIER_CHECKOUT = (
+    os.environ.get(
+        "EKAKO_STRICT_SUPPLIER_CHECKOUT", "0"
+    ).strip() == "1"
+)
