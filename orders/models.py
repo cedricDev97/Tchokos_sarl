@@ -193,3 +193,96 @@ class CourierPayout(models.Model):
 
     def __str__(self):
         return f"{self.order.order_no} · {self.amount} FCFA · {self.reference}"
+
+class LogisticsQuote(models.Model):
+    """Devis logistique versionné, brouillon uniquement en P8."""
+
+    order = models.ForeignKey(
+        "orders.Order",
+        on_delete=models.PROTECT,
+        related_name="logistics_quotes",
+    )
+    version = models.PositiveIntegerField()
+    status = models.CharField(
+        max_length=12,
+        choices=[("draft", "Brouillon")],
+        default="draft",
+    )
+    courier_name = models.CharField(max_length=120)
+    distance_km = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+    )
+    pickup_count = models.PositiveIntegerField()
+    weight_grams = models.PositiveIntegerField()
+    quoted_cost_fcfa = models.PositiveIntegerField()
+    order_fingerprint = models.CharField(max_length=64)
+    route_reference = models.CharField(max_length=160)
+    prepared_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="prepared_logistics_quotes",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order", "version"],
+                name="ekako_logquote_unique_version",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status="draft"),
+                name="ekako_logquote_draft_only",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(version__gte=1)
+                    & models.Q(distance_km__gt=0)
+                    & models.Q(pickup_count__gte=1)
+                    & models.Q(weight_grams__gte=1)
+                    & models.Q(quoted_cost_fcfa__gte=1)
+                ),
+                name="ekako_logquote_positive_values",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        # Devis logistique immuable après création.
+        if self.pk is not None and not self._state.adding:
+            from django.core.exceptions import ValidationError
+            raise ValidationError(
+                "Devis enregistré : créer une nouvelle version."
+            )
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        raise ValidationError(
+            "Suppression du devis interdite."
+        )
+
+    def clean(self):
+        super().clean()
+        import re
+        from django.core.exceptions import ValidationError
+
+        errors = {}
+
+        if not self.courier_name.strip():
+            errors["courier_name"] = "Livreur obligatoire."
+
+        if not self.route_reference.strip():
+            errors["route_reference"] = "Référence de trajet obligatoire."
+
+        if re.fullmatch(
+            r"[0-9a-f]{64}",
+            self.order_fingerprint or "",
+        ) is None:
+            errors["order_fingerprint"] = (
+                "Empreinte SHA-256 invalide."
+            )
+
+        if errors:
+            raise ValidationError(errors)

@@ -116,3 +116,36 @@ class OrderFingerprintP8Tests(TestCase):
         self.product.weight_grams = None
         self.product.save(update_fields=["weight_grams"])
         self.assertIsNone(self.fingerprint())
+
+
+    def test_modification_frais_livraison_p9613(self):
+        before = self.fingerprint()
+
+        self.order.shipping_fee = 2000
+        self.order.total = 22000
+        self.order.save(
+            update_fields=["shipping_fee", "total"]
+        )
+
+        self.assertNotEqual(before, self.fingerprint())
+
+    def test_total_incoherent_p9613(self):
+        self.order.total = 25000
+        self.order.save(update_fields=["total"])
+
+        self.assertIsNone(self.fingerprint())
+
+    def test_changement_frais_sans_total_p9613(self):
+        self.order.shipping_fee = 1000
+        self.order.save(update_fields=["shipping_fee"])
+
+        self.assertIsNone(self.fingerprint())
+
+    def test_total_financier_coherent_p9613(self):
+        self.order.shipping_fee = 2500
+        self.order.total = 22500
+        self.order.save(
+            update_fields=["shipping_fee", "total"]
+        )
+
+        self.assertIsNotNone(self.fingerprint())

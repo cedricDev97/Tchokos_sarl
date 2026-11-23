@@ -81,14 +81,26 @@ def calculate_order_fingerprint(order):
     ) != order.subtotal:
         return None
 
+    if (
+        type(order.subtotal) is not int
+        or type(order.shipping_fee) is not int
+        or type(order.total) is not int
+        or order.subtotal < 0
+        or order.shipping_fee < 0
+        or order.total != order.subtotal + order.shipping_fee
+    ):
+        return None
+
     snapshot = {
-        "schema": "ekako-order-fingerprint-v1",
+        "schema": "ekako-order-fingerprint-v2",
         "order_id": order.pk,
         "order_no": order.order_no,
         "city": order.city,
         "quarter": order.quarter,
         "delivery_address": order.address,
         "subtotal": order.subtotal,
+        "shipping_fee": order.shipping_fee,
+        "total": order.total,
         "items": snapshot_items,
     }
 

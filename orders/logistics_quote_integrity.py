@@ -8,6 +8,7 @@ import hmac
 import re
 
 from orders.order_fingerprint import calculate_order_fingerprint
+from orders.models import Order
 
 
 def check_logistics_quote_integrity(
@@ -30,7 +31,9 @@ def check_logistics_quote_integrity(
             "free_delivery_eligible": False,
         }
 
-    current = calculate_order_fingerprint(order)
+    # Ne pas utiliser une instance Order potentiellement périmée.
+    current_order = Order.objects.get(pk=order.pk)
+    current = calculate_order_fingerprint(current_order)
 
     if current is None:
         return {

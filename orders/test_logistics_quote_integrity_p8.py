@@ -13,22 +13,39 @@ from orders.logistics_quote_integrity import (
 class LogisticsQuoteIntegrityP8Tests(SimpleTestCase):
 
     def setUp(self):
-        self.order = SimpleNamespace(order_no="P8-QUOTE-001")
+        self.order = SimpleNamespace(
+            pk=1,
+            order_no="P8-QUOTE-001",
+        )
         self.original = "a" * 64
 
     def evaluate(self, current, reference=None):
-        with patch(
-            "orders.logistics_quote_integrity."
-            "calculate_order_fingerprint",
-            return_value=current,
+        with (
+            patch(
+                "orders.logistics_quote_integrity."
+                "Order.objects.get",
+                return_value=self.order,
+            ) as mocked_get,
+            patch(
+                "orders.logistics_quote_integrity."
+                "calculate_order_fingerprint",
+                return_value=current,
+            ),
         ):
-            return check_logistics_quote_integrity(
+            result = check_logistics_quote_integrity(
                 order=self.order,
                 expected_fingerprint=(
                     self.original if reference is None
                     else reference
                 ),
             )
+
+            if reference != "invalide":
+                mocked_get.assert_called_once_with(
+                    pk=self.order.pk
+                )
+
+            return result
 
     def test_commande_inchangee(self):
         result = self.evaluate(self.original)
