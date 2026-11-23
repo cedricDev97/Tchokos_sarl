@@ -1,5 +1,6 @@
 """Calcul de marge contributive sur des coûts manuellement renseignés."""
 
+from .commercial_margin_v1 import assess_commercial_margin
 from .models import OrderCostSheet, CourierPayout
 from sourcing.models import ProcurementLine, SupplierPayment
 from django.db.models import Sum
@@ -90,7 +91,7 @@ def order_finance_summary(order):
             "et autres charges sans journal de règlement."
         ),
     }
-    return {
+    summary = {
         "order_no": order.order_no,
         "order_status": order.status,
         "payment_status": order.payment_state,
@@ -114,3 +115,8 @@ def order_finance_summary(order):
         "status": "complete" if calculable and closed else "provisional" if calculable else "incomplete",
         "updated_at": sheet.updated_at.isoformat() if sheet is not None else None,
     }
+
+    summary["commercial_margin_v1"] = assess_commercial_margin(
+        finance=summary
+    )
+    return summary

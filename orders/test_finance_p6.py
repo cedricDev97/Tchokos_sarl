@@ -49,6 +49,10 @@ class FinanceP6Tests(TestCase):
         self.assertIsNone(summary["margin_contribution"])
         self.assertEqual(summary["status"], "incomplete")
         self.assertFalse(summary["ready_for_closing"])
+        self.assertEqual(
+            summary["commercial_margin_v1"]["decision"],
+            "missing_data",
+        )
 
     def test_marge_complete(self):
         supplier = Supplier.objects.create(
@@ -73,6 +77,13 @@ class FinanceP6Tests(TestCase):
         self.assertEqual(summary["order_total"], 33400)
         self.assertEqual(summary["margin_contribution"], 12600)
         self.assertEqual(summary["status"], "provisional")
+        self.assertEqual(
+            summary["commercial_margin_v1"]["decision"],
+            "estimated_margin_sufficient",
+        )
+        self.assertFalse(
+            summary["commercial_margin_v1"]["commercial_authorized"]
+        )
         self.assertFalse(summary["ready_for_closing"])
         self.assertFalse(
             summary["reconciliation"]["external_cash_reconciled"]
