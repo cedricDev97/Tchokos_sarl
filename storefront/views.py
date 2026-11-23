@@ -16,4 +16,5 @@ def boutique(request):
         "turnstile_enabled": settings.EKAKO_TURNSTILE_ENABLED,
         "turnstile_sitekey": settings.EKAKO_TURNSTILE_SITE_KEY,
         "checkout_mode": settings.EKAKO_CHECKOUT_MODE,
+        "yaounde_only": getattr(settings, "EKAKO_YAOUNDE_ONLY_CHECKOUT", False),
     })

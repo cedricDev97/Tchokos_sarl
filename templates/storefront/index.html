@@ -18,7 +18,7 @@
 
 
 </head>
-<body data-ekako-turnstile-enabled="{% if turnstile_enabled %}1{% else %}0{% endif %}" data-ekako-turnstile-sitekey="{{ turnstile_sitekey }}" data-ekako-checkout-mode="{{ checkout_mode }}">
+<body data-ekako-turnstile-enabled="{% if turnstile_enabled %}1{% else %}0{% endif %}" data-ekako-turnstile-sitekey="{{ turnstile_sitekey }}" data-ekako-checkout-mode="{{ checkout_mode }}" data-ekako-yaounde-only="{% if yaounde_only %}1{% else %}0{% endif %}">
   <input type="hidden" id="csrfToken" value="{{ csrf_token }}">
 <header>
   <div class="topbar">

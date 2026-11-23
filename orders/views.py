@@ -132,6 +132,27 @@ def checkout_api(request):
         }, status=400)
     clean_customer["phone"] = mobile
 
+    if getattr(settings, "EKAKO_YAOUNDE_ONLY_CHECKOUT", False):
+        from orders.delivery_zone_v1 import check_delivery_zone
+
+        zone = check_delivery_zone(
+            city=clean_customer["city"],
+            quarter=clean_customer["quarter"],
+        )
+
+        if not zone["eligible"]:
+            return JsonResponse({
+                "ok": False,
+                "error": (
+                    "Livraison non disponible pour cette destination. "
+                    "Veuillez sélectionner une zone desservie à Yaoundé."
+                ),
+                "code": zone["reason"],
+            }, status=400)
+
+        clean_customer["city"] = zone["city"]
+        clean_customer["quarter"] = zone["quarter"]
+
     # Même SKU + même taille : toutes les lignes comptent comme une seule demande.
     quantities = {}
     total_quantity = 0

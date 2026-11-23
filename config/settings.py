@@ -345,3 +345,11 @@ EKAKO_STRICT_SUPPLIER_CHECKOUT = (
         "EKAKO_STRICT_SUPPLIER_CHECKOUT", "0"
     ).strip() == "1"
 )
+
+# Pilote V1 : zones de livraison validees.
+# Desactive tant que l'interface et les tarifs ne sont pas verifies.
+EKAKO_YAOUNDE_ONLY_CHECKOUT = (
+    os.environ.get(
+        "EKAKO_YAOUNDE_ONLY_CHECKOUT", "0"
+    ).strip() == "1"
+)

@@ -2322,10 +2322,21 @@ function syncRoleUI(){
   return {ok:true};
 }
 
+  const EKAKO_PILOT_DELIVERY =
+    document.body.dataset.ekakoYaoundeOnly === "1";
+
+  const EKAKO_PILOT_QUARTERS = [
+    "Bastos", "Mvan", "Nlongkak", "Emana"
+  ];
+
   function initCityQuarter(){
     const citySel = byId("cCity");
     citySel.innerHTML = "";
-    Object.keys(SHIPPING).forEach(c=>{
+    const cities = EKAKO_PILOT_DELIVERY
+      ? ["Yaounde"]
+      : Object.keys(SHIPPING);
+
+    cities.forEach(c=>{
       const opt = document.createElement("option");
       opt.value = c; opt.textContent = c;
       citySel.appendChild(opt);
@@ -2338,7 +2349,11 @@ function syncRoleUI(){
     const qSel = byId("cQuarter");
     qSel.innerHTML = "";
     const quarters = SHIPPING[city]?.quarters || {"Autre":1000};
-    Object.keys(quarters).forEach(q=>{
+    const availableQuarters = EKAKO_PILOT_DELIVERY
+      ? EKAKO_PILOT_QUARTERS
+      : Object.keys(quarters);
+
+    availableQuarters.forEach(q=>{
       const opt = document.createElement("option");
       opt.value = q; opt.textContent = q;
       qSel.appendChild(opt);
@@ -3359,7 +3374,7 @@ function renderResellerSummary(list){
       const p = getProduct(i.sku);
       subtotal += priceOf(p) * i.qty;
     });
-    const city = byId("cCity")?.value || "Douala";
+    const city = byId("cCity")?.value || (EKAKO_PILOT_DELIVERY ? "Yaounde" : "Douala");
     const quarter = byId("cQuarter")?.value || "Autre";
     const shipping = cart.length ? computeShipping(city, quarter) : 0;
     return {subtotal, shipping, total: subtotal+shipping};
