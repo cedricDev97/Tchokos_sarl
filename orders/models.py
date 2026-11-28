@@ -286,3 +286,104 @@ class LogisticsQuote(models.Model):
 
         if errors:
             raise ValidationError(errors)
+
+
+class LogisticsQuoteDecision(models.Model):
+    """Décision humaine immuable sur un devis logistique."""
+
+    DECISIONS = [
+        ("approved", "Approuvé"),
+        ("rejected", "Refusé"),
+    ]
+
+    quote = models.OneToOneField(
+        "orders.LogisticsQuote",
+        on_delete=models.PROTECT,
+        related_name="review_decision",
+    )
+    order = models.ForeignKey(
+        "orders.Order",
+        on_delete=models.PROTECT,
+        related_name="logistics_quote_decisions",
+    )
+    decision = models.CharField(
+        max_length=12,
+        choices=DECISIONS,
+    )
+    reason = models.TextField(blank=True)
+    order_fingerprint = models.CharField(max_length=64)
+    snapshot = models.JSONField()
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reviewed_logistics_quotes",
+    )
+    reviewed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-reviewed_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    decision__in=["approved", "rejected"]
+                ),
+                name="ekako_logdecision_valid_action",
+            ),
+            models.UniqueConstraint(
+                fields=["order"],
+                condition=models.Q(decision="approved"),
+                name="ekako_logdecision_one_approval",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        import re
+        from django.core.exceptions import ValidationError
+
+        errors = {}
+
+        if (
+            self.quote_id
+            and self.order_id
+            and self.quote.order_id != self.order_id
+        ):
+            errors["order"] = (
+                "La décision doit concerner la commande du devis."
+            )
+
+        if self.decision == "rejected" and not self.reason.strip():
+            errors["reason"] = "Motif du refus obligatoire."
+
+        if re.fullmatch(
+            r"[0-9a-f]{64}",
+            self.order_fingerprint or "",
+        ) is None:
+            errors["order_fingerprint"] = (
+                "Empreinte SHA-256 invalide."
+            )
+
+        if not isinstance(self.snapshot, dict):
+            errors["snapshot"] = (
+                "Instantané économique invalide."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+
+        if self.pk is not None and not self._state.adding:
+            raise ValidationError(
+                "Décision immuable : modification interdite."
+            )
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+
+        raise ValidationError(
+            "Suppression d'une décision interdite."
+        )
