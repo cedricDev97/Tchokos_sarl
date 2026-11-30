@@ -1,6 +1,6 @@
 """Expiration idempotente des reservations WhatsApp non confirmees."""
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Exists, OuterRef
 from django.utils import timezone
 
 from catalog.models import Variant
@@ -10,13 +10,22 @@ from sourcing.models import ProcurementLine
 
 def expire_whatsapp_reservations(limit=200):
     now = timezone.now()
+    protected_procurement = ProcurementLine.objects.filter(
+        order_item__order_id=OuterRef("pk"),
+        status__in=("confirmed", "collected"),
+    )
+
     candidates = list(
         Order.objects.filter(
             checkout_channel="whatsapp",
             reservation_expires_at__lte=now,
             status="received",
             payment_state__in=("unpaid", "pending"),
-        ).order_by("reservation_expires_at").values_list("pk", flat=True)[:limit]
+        )
+        .annotate(has_protected_procurement=Exists(protected_procurement))
+        .filter(has_protected_procurement=False)
+        .order_by("reservation_expires_at", "pk")
+        .values_list("pk", flat=True)[:limit]
     )
     expired = 0
     for pk in candidates:
