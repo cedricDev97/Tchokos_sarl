@@ -83,7 +83,10 @@ INSTALLED_APPS = [
     'django_extensions',
 ]
 
+EKAKO_RECETTE_ACCESS_PASSWORD = os.environ.get("EKAKO_RECETTE_ACCESS_PASSWORD", "")
+
 MIDDLEWARE = [
+    'config.recette_access.RecetteAccessMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
